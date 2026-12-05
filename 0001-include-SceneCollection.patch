@@ -1,0 +1,24 @@
+From 07f25255e23ba0c6579d8d5747c5c39e5eb19363 Mon Sep 17 00:00:00 2001
+From: Troy Dawson <tdawson@redhat.com>
+Date: Sat, 10 Oct 2026 11:23:17 -0700
+Subject: [PATCH] include SceneCollection
+
+---
+ frontend/widgets/OBSBasic.hpp | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
+index fece758..af5c9cc 100644
+--- a/frontend/widgets/OBSBasic.hpp
++++ b/frontend/widgets/OBSBasic.hpp
+@@ -24,6 +24,7 @@
+ #include <oauth/Auth.hpp>
+ #include <utility/BasicOutputHandler.hpp>
+ #include <utility/OBSCanvas.hpp>
++#include "models/SceneCollection.hpp"
+ #include <utility/VCamConfig.hpp>
+ #include <utility/platform.hpp>
+ #include <utility/undo_stack.hpp>
+-- 
+2.55.0
+

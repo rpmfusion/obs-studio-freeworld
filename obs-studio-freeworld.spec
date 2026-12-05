@@ -1,21 +1,21 @@
-%ifarch %{power64} s390x
+%ifarch %{power64} s390x riscv64
 # LuaJIT is not available for POWER and IBM Z
-%bcond_with lua_scripting
+%bcond lua_scripting 0
 %else
-%bcond_without lua_scripting
+%bcond lua_scripting 1
 %endif
 
 %ifarch x86_64
 # VPL/QSV is only available on x86_64
-%bcond_without vpl
+%bcond vpl 1
 %else
-%bcond_with vpl
+%bcond vpl 0
 %endif
 
-%bcond_without vlc
-%bcond_without x264
+%bcond vlc 1
+%bcond x264 1
 
-%global obswebsocket_version 5.3.3
+%global obswebsocket_version 5.6.2
 %global origname obs-studio
 
 %if "%{__isa_bits}" == "64"
@@ -24,8 +24,8 @@
 %global libvlc_soversion 5
 
 Name:           obs-studio-freeworld
-Version:        30.0.0
-Release:        2%{?dist}
+Version:        31.1.1
+Release:        3.1%{?dist}
 Summary:        Open Broadcaster Software Studio -- Freeworld plugins
 
 # OBS itself is GPL-2.0-or-later, while various plugin dependencies are of various other licenses
@@ -42,27 +42,34 @@ Source1:        https://github.com/obsproject/obs-websocket/archive/%{obswebsock
 # Backports from upstream
 
 # Proposed upstream
+## From: https://github.com/obsproject/obs-studio/pull/12326
+Patch0101:      0101-frontend-Consider-settings-changed-if-an-output-sett.patch
+Patch0102:      0102-frontend-Allow-invalid-recording-encoder-if-quality-.patch
 ## From: https://github.com/obsproject/obs-studio/pull/8529
-Patch0101:      0101-UI-Consistently-reference-the-software-H264-encoder-.patch
-Patch0102:      0102-obs-ffmpeg-Add-initial-support-for-the-OpenH264-H.26.patch
 Patch0103:      0103-UI-Add-support-for-OpenH264-as-the-worst-case-fallba.patch
 
-
 # Downstream Fedora patches
-## Downgrade to CMake 3.20 for RHEL 9 compatibility
-Patch1001:      obs-studio-30-cmake-3.20.patch
 ## Use fdk-aac by default
-Patch1002:      obs-studio-UI-use-fdk-aac-by-default.patch
+Patch1001:      obs-studio-UI-use-fdk-aac-by-default.patch
+## Fix error: passing argument 4 of ‘query_dmabuf_modifiers’ from
+##            incompatible pointer type [-Wincompatible-pointer-types]
+Patch1003:      obs-studio-fix-incompatible-pointer-type.patch
+Patch1004:      obs-studio-fix-build-against-qt-6-10.patch
+
+# EPEL 9 Patches
+## Fix SceneCollection
+Patch2001:      0001-include-SceneCollection.patch
 
 
 BuildRequires:  gcc
-BuildRequires:  cmake >= 3.20
+BuildRequires:  cmake >= 3.22
 BuildRequires:  ninja-build
 BuildRequires:  libappstream-glib
 BuildRequires:  desktop-file-utils
 
 BuildRequires:  alsa-lib-devel
 BuildRequires:  asio-devel
+BuildRequires:  extra-cmake-modules
 BuildRequires:  fdk-aac-free-devel
 BuildRequires:  ffmpeg-devel
 BuildRequires:  fontconfig-devel
@@ -70,7 +77,7 @@ BuildRequires:  freetype-devel
 BuildRequires:  jansson-devel >= 2.5
 BuildRequires:  json-devel
 BuildRequires:  libcurl-devel
-BuildRequires:  libdatachannel-devel
+BuildRequires:  libdatachannel-devel >= 0.20
 BuildRequires:  libdrm-devel
 BuildRequires:  libGL-devel
 BuildRequires:  libglvnd-devel
@@ -88,8 +95,9 @@ BuildRequires:  libxkbcommon-devel
 BuildRequires:  luajit-devel
 %endif
 BuildRequires:  mbedtls-devel
+BuildRequires:  nv-codec-headers
 %if %{with vpl}
-BuildRequires:  oneVPL-devel
+BuildRequires:  libvpl-devel
 %endif
 BuildRequires:  pciutils-devel
 BuildRequires:  pipewire-devel
@@ -101,16 +109,18 @@ BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-qtsvg-devel
 BuildRequires:  qt6-qtwayland-devel
+BuildRequires:  rnnoise-devel
 BuildRequires:  speexdsp-devel
 BuildRequires:  swig
 BuildRequires:  systemd-devel
-%if %{with vlc}
-BuildRequires:  vlc-devel
-%endif
+BuildRequires:  uthash-devel
 BuildRequires:  wayland-devel
 BuildRequires:  websocketpp-devel
 %if %{with x264}
 BuildRequires:  x264-devel
+%endif
+%if %{with vlc}
+BuildRequires:  vlc-devel
 %endif
 
 
@@ -132,8 +142,6 @@ Provides:      bundled(blake2)
 Provides:      bundled(json11)
 ## License: MIT
 Provides:      bundled(libcaption)
-## License: BSD-1-Clause
-Provides:      bundled(uthash)
 ## License: BSD-3-Clause
 Provides:      bundled(rnnoise)
 ## License: LGPL-2.1-or-later and LicenseRef-Fedora-Public-Domain
@@ -204,13 +212,6 @@ as an overlay in a video stream or recording.
 tar -xf %{SOURCE1} -C plugins/obs-websocket --strip-components=1
 %autopatch -p1
 
-# rpmlint reports E: hardcoded-library-path
-# replace OBS_MULTIARCH_SUFFIX by LIB_SUFFIX
-sed -e 's|OBS_MULTIARCH_SUFFIX|LIB_SUFFIX|g' -i cmake/Modules/ObsHelpers.cmake
-
-# Kill rpath settings
-sed -e '\|set(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/${OBS_LIBRARY_DESTINATION}")|d' -i cmake/Modules/ObsHelpers_Linux.cmake
-
 # touch the missing submodules
 touch plugins/obs-browser/CMakeLists.txt
 
@@ -219,10 +220,6 @@ touch plugins/obs-browser/CMakeLists.txt
 mv plugins/obs-qsv11/CMakeLists.txt plugins/obs-qsv11/CMakeLists.txt.disabled
 touch plugins/obs-qsv11/CMakeLists.txt
 %endif
-
-# remove -Werror flag to mitigate FTBFS with ffmpeg 5.1
-sed -e 's|-Werror-implicit-function-declaration||g' -i cmake/Modules/CompilerConfig.cmake
-sed -e '/-Werror/d' -i cmake/Modules/CompilerConfig.cmake
 
 # Removing unused third-party deps
 rm -rf deps/w32-pthreads
@@ -242,9 +239,7 @@ cp plugins/obs-outputs/librtmp/COPYING .fedora-rpm/licenses/deps/librtmp-COPYING
 cp deps/json11/LICENSE.txt .fedora-rpm/licenses/deps/json11-LICENSE.txt
 cp deps/libcaption/LICENSE.txt .fedora-rpm/licenses/deps/libcaption-LICENSE.txt
 cp plugins/obs-qsv11/QSV11-License-Clarification-Email.txt .fedora-rpm/licenses/plugins/QSV11-License-Clarification-Email.txt
-cp deps/uthash/uthash/LICENSE .fedora-rpm/licenses/deps/uthash-LICENSE
 cp deps/blake2/LICENSE.blake2 .fedora-rpm/licenses/deps/
-cp deps/media-playback/LICENSE.media-playback .fedora-rpm/licenses/deps/
 cp libobs/graphics/libnsgif/LICENSE.libnsgif .fedora-rpm/licenses/deps/
 cp libobs/util/simde/LICENSE.simde .fedora-rpm/licenses/deps/
 cp plugins/decklink/LICENSE.decklink-sdk .fedora-rpm/licenses/deps
@@ -252,9 +247,10 @@ cp plugins/obs-qsv11/obs-qsv11-LICENSE.txt .fedora-rpm/licenses/plugins/
 
 
 %build
-%cmake -DOBS_VERSION_OVERRIDE=%{version_no_tilde} \
+%cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+       -DOBS_VERSION_OVERRIDE=%{version_no_tilde} \
+	   -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF \
        -DUNIX_STRUCTURE=1 -GNinja \
-       -DCMAKE_SKIP_RPATH=1 \
        -DBUILD_BROWSER=OFF \
 %if ! %{with vlc}
        -DENABLE_VLC=OFF \
@@ -289,6 +285,10 @@ mv preserve/%{_prefix} %{buildroot}
 
 
 %changelog
+* Fri Dec 04 2026 Mike Rochefort <mroche@omenos.dev> - 31.1.1-3.1
+- Upgrade to 30.1.1
+- Sync with Fedora
+
 * Thu Nov 16 2023 Dominik Mierzejewski <dominik@greysector.net> - 30.0.0-2
 - sync with Fedora
 
