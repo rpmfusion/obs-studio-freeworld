@@ -1,0 +1,35 @@
+--- a/plugins/linux-pipewire/CMakeLists.txt
++++ b/plugins/linux-pipewire/CMakeLists.txt
+@@ -7,7 +7,7 @@ if(NOT ENABLE_PIPEWIRE)
+ endif()
+ 
+ find_package(PipeWire 0.3.33 REQUIRED)
+-find_package(Gio 2.76 REQUIRED)
++find_package(Gio REQUIRED)
+ find_package(Libdrm REQUIRED)
+ get_target_property(libdrm_include_directories Libdrm::Libdrm INTERFACE_INCLUDE_DIRECTORIES)
+ 
+--- a/plugins/linux-pipewire/pipewire.c
++++ b/plugins/linux-pipewire/pipewire.c
+@@ -41,6 +41,20 @@
+ 
+ //#define DEBUG_PIPEWIRE
+ 
++#if !GLIB_CHECK_VERSION(2, 76, 0)
++static inline gboolean g_clear_fd(int *fd_ptr, GError **error)
++{
++	int fd = *fd_ptr;
++
++	*fd_ptr = -1;
++
++	if (fd < 0)
++		return TRUE;
++
++	return g_close(fd, error);
++}
++#endif
++
+ #if !PW_CHECK_VERSION(0, 3, 62)
+ enum spa_meta_videotransform_value {
+ 	SPA_META_TRANSFORMATION_None = 0,   /**< no transform */
+

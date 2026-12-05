@@ -24,8 +24,8 @@
 %global libvlc_soversion 5
 
 Name:           obs-studio-freeworld
-Version:        31.1.1
-Release:        3.1%{?dist}
+Version:        31.1.2
+Release:        1%{?dist}
 Summary:        Open Broadcaster Software Studio -- Freeworld plugins
 
 # OBS itself is GPL-2.0-or-later, while various plugin dependencies are of various other licenses
@@ -59,6 +59,7 @@ Patch1004:      obs-studio-fix-build-against-qt-6-10.patch
 # EPEL 9 Patches
 ## Fix SceneCollection
 Patch2001:      0001-include-SceneCollection.patch
+Patch2002:      obs-studio-pipewire-inline-glib2-function.patch
 
 
 BuildRequires:  gcc
@@ -285,8 +286,8 @@ mv preserve/%{_prefix} %{buildroot}
 
 
 %changelog
-* Fri Dec 04 2026 Mike Rochefort <mroche@omenos.dev> - 31.1.1-3.1
-- Upgrade to 30.1.1
+* Sat Dec 05 2026 Mike Rochefort <mroche@omenos.dev> - 31.1.2-1
+- Update to 30.1.2
 - Sync with Fedora
 
 * Thu Nov 16 2023 Dominik Mierzejewski <dominik@greysector.net> - 30.0.0-2
